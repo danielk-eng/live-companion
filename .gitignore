@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# App data
+apps/*/data/
+*.db
+*.sqlite3
+.data/
+.vercel
