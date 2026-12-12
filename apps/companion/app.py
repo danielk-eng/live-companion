@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 
 from core.audio import AudioError, CloudRUAudio, TTS_VOICES
 from core.env import load_env_file
-from core.persona import TRAIT_LABELS, clean_friends
+from core.persona import (TRAIT_LABELS, clean_friends, clean_habits,
+                          clean_interests)
 
 from .engine import CompanionEngine, MILESTONES
 from . import presets
@@ -34,6 +35,8 @@ class PersonaUpdate(BaseModel):
     city: str | None = None
     country: str | None = None
     friends: list[dict] | None = None
+    habits: list[dict] | None = None
+    interests: list[str] | None = None
 
 
 class PinRequest(BaseModel):
@@ -308,6 +311,10 @@ def create_app(data_dir: str | Path | None = None,
             card.country = req.country.strip()[:120]
         if req.friends is not None:
             card.friends = clean_friends(req.friends)
+        if req.habits is not None:
+            card.habits = clean_habits(req.habits)
+        if req.interests is not None:
+            card.interests = clean_interests(req.interests)
         engine.save_persona(card)
         return {"ok": True, "persona": card.to_dict()}
 

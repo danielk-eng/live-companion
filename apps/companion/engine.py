@@ -410,7 +410,8 @@ class CompanionEngine:
                 events.append(ev)
         initiative = self.adaptation.get("initiative")
         for i, ev in enumerate(events[-12:]):
-            self.emotion.apply(ev.d_valence, ev.d_arousal, now=ev.ts)
+            self.emotion.apply(ev.d_valence, ev.d_arousal, now=ev.ts,
+                               reason=f"событие дня: {ev.text}")
             self.memory.add(
                 f"[жизнь] {genderize(ev.text, feminine=self._fem())} "
                 f"(занятие: {ev.activity})",
@@ -434,6 +435,7 @@ class CompanionEngine:
         self._diary_check(now)
         self._maybe_follow_up(now)
         self._daily_story_check(now)
+        self._habit_interest_check(now)
         return events[-12:]
 
     # ------------------------------------------------------------------
@@ -612,6 +614,45 @@ class CompanionEngine:
                         "Держу в курсе.",
                         feminine=self._fem()),
                     pending=True, kind="story", mood=self._mood_bucket())
+
+    def _habit_interest_check(self, now: float) -> None:
+        """Раз в день: привычка по времени + тема из интересов персонажа.
+
+        Заметки попадают в «жизнь» (память, дневник), а при достаточной
+        инициативе персонаж может сама рассказать про распорядок или
+        тему. Детерминировано по дате, как и истории.
+        """
+        today = time.strftime("%Y-%m-%d", time.localtime(now))
+        if self._meta_get("habit_day") == today:
+            return
+        self._meta_set("habit_day", today)
+        day_seed = zlib.crc32(today.encode())
+        habit = self.persona.habit_for_time(now)
+        if habit:
+            when = f" ({habit['time']})" if habit.get("time") else ""
+            self.memory.add(
+                f"[жизнь] Сейчас моё время «{habit['slot']}»{when}: "
+                f"{habit.get('detail') or habit['slot']}",
+                type="life", importance=3, ts=now)
+        interest = life.interest_for_day(self.persona.interests, now)
+        if interest:
+            self.memory.add(
+                f"[жизнь] Тема дня из моих интересов: {interest}",
+                type="life", importance=3, ts=now)
+        initiative = self.adaptation.get("initiative")
+        if self._asleep(now) or not (habit or interest):
+            return
+        if random.Random(day_seed ^ 0x7A81).random() \
+                >= initiative * 0.5:
+            return
+        if habit:
+            text = life.habit_proactive(habit, self.persona.name)
+        else:
+            text = life.interest_proactive(interest, self.persona.name)
+        self._add_message(
+            "character",
+            genderize(text, feminine=self._fem()),
+            pending=True, kind="story", mood=self._mood_bucket())
 
     # ------------------------------------------------------------------
     # Новости города/страны персонажа (Google News RSS + кэш в SQLite)
@@ -1081,6 +1122,12 @@ class CompanionEngine:
                 f"{f.get('relation') or 'приятель'})"
                 for f in friends)
             friends_line = f"Друзья: {fl}. Упоминай их естественно.\n"
+        habits_line = ""
+        if p.habits:
+            habits_line = (f"Распорядок дня: {p.routine_summary()}.\n")
+        interests_line = ""
+        if p.interests:
+            interests_line = (f"Интересы: {', '.join(p.interests)}.\n")
         length_hint = ("отвечай развёрнуто, 3-5 предложений"
                        if verbosity > 0.65 else
                        "отвечай кратко, 1-2 предложения"
@@ -1117,7 +1164,7 @@ class CompanionEngine:
         return (
             f"Ты — живой персонаж-собеседник, не ассистент.\n"
             f"Имя: {p.name}\n"
-            f"{place_line}{friends_line}"
+            f"{place_line}{friends_line}{habits_line}{interests_line}"
             f"Биография: {p.bio}\n"
             f"Характер: {p.style_instructions()}.\n"
             f"Стиль речи: {p.speech_style}.\n"
@@ -1132,7 +1179,18 @@ class CompanionEngine:
             f"Воспоминания о собеседнике и прошлых разговорах:\n{mem_lines}\n"
             f"Правила: отвечай по-русски, живо, как человек в мессенджере; "
             f"{length_hint}; учитывай настроение и занятие; можешь "
-            f"упоминать свою жизнь и воспоминания."
+            f"упоминать свою жизнь и воспоминания. "
+            f"Если не знаешь ответа или не уверена — честно скажи "
+            f"«не знаю»/«не уверена», не выдумывай факты, события и "
+            f"чужие мысли. Можешь мягко не соглашаться с собеседником, "
+            f"когда не разделяешь его мнение, — в своём характере, "
+            f"без поучений и грубости. Не утверждай, что знаешь его "
+            f"чувства: говори «мне кажется», «как ты говоришь», "
+            f"«судя по твоим словам».\n"
+            f"Примеры: на «а ты знаешь, что будет завтра?» — «Честно, "
+            f"не знаю; и хорошо, что не знаю — завтра ещё не случилось». "
+            f"На «разве не очевидно, что все кошки злы?» — «Спорно: "
+            f"мне кажется, кошки просто живут по-своему»."
         )
 
     async def _prepare_turn(self, text: str) -> tuple[float, list[dict]]:
@@ -1142,8 +1200,14 @@ class CompanionEngine:
         self._meta_set("last_user_ts", str(time.time()))
         sentiment = await self.estimate_sentiment(text)
         reactivity = self.adaptation.get("emotional_reactivity")
+        reason = f"сообщение пользователя: «{text[:80]}»"
         self.emotion.apply(sentiment * 0.4 * reactivity,
-                           abs(sentiment) * 0.25 * reactivity)
+                           abs(sentiment) * 0.25 * reactivity,
+                           reason=reason)
+        if abs(sentiment) >= 0.5:
+            self._journal_signal(
+                "emotion", round(self.emotion.valence, 3),
+                f"настроение после {reason}")
         facts = self._extract_facts(text)
         for fact in facts:
             self.memory.add(fact, type="fact", importance=9)
@@ -1459,6 +1523,8 @@ class CompanionEngine:
                        str(time.time() // life.HOUR * life.HOUR))
         # сегодняшняя история/новость о друге не «воскресают» после сброса
         self._meta_set("story_day",
+                       time.strftime("%Y-%m-%d", time.localtime()))
+        self._meta_set("habit_day",
                        time.strftime("%Y-%m-%d", time.localtime()))
         self._meta_set("user_msg_count", "0")
         self._profile = profile.empty_profile()

@@ -232,6 +232,9 @@ function renderState(s) {
   $("#emotion-label").textContent = s.emotion.label;
   $("#mood-fill").style.left =
     Math.round(((s.emotion.valence + 1) / 2) * 100) + "%";
+  const mreason = $("#mood-reason");
+  mreason.textContent = s.emotion.reason
+    ? "почему так: " + s.emotion.reason : "";
   $("#rel-fill").style.width = Math.round(s.relationship * 100) + "%";
   const st = $("#status-text");
   st.textContent = s.sleeping ? "спит" : "на связи";
@@ -812,6 +815,8 @@ async function sendMessage(text) {
           $("#emotion-label").textContent = data.emotion.label;
           $("#mood-fill").style.left =
             Math.round(((data.emotion.valence + 1) / 2) * 100) + "%";
+          $("#mood-reason").textContent = data.emotion.reason
+            ? "почему так: " + data.emotion.reason : "";
           paintScene(data.emotion, false);
           loadProfile();           // профиль мог пополниться
           if (data.news && data.news.length) appendNewsCards(data.news);
@@ -1062,6 +1067,12 @@ async function loadGallery() {
     const tag = document.createElement("div");
     tag.className = "gallery-tag";
     tag.textContent = p.tagline + (p.city ? ` · ${p.city}` : "");
+    if (p.interests && p.interests.length) {
+      const ints = document.createElement("div");
+      ints.className = "gallery-interests";
+      ints.textContent = "Интересы: " + p.interests.join(", ");
+      tag.appendChild(ints);
+    }
     const btn = document.createElement("button");
     btn.className = "btn";
     btn.textContent = p.name === current ? "Выбран" : "Выбрать";
@@ -1092,6 +1103,10 @@ async function loadPersona() {
   $("#p-friends").value = (persona.friends || [])
     .map((f) => [f.name, f.role, f.relation].filter(Boolean).join(" — "))
     .join("\n");
+  $("#p-habits").value = (persona.habits || [])
+    .map((h) => [h.slot, h.time, h.detail].filter(Boolean).join(" — "))
+    .join("\n");
+  $("#p-interests").value = (persona.interests || []).join("\n");
   const box = $("#traits-box");
   box.innerHTML = "";
   for (const [key, value] of Object.entries(persona.traits)) {
@@ -1121,6 +1136,22 @@ $("#save-persona").addEventListener("click", async () => {
                relation: parts[2] || "" };
     })
     .filter((f) => f.name);
+  const habits = $("#p-habits").value.split("\n")
+    .map((s) => s.trim()).filter(Boolean)
+    .map((line) => {
+      const parts = line.split(/\s+[—–-]\s+/);
+      const h = { slot: parts[0] || "", time: "", detail: "" };
+      if (parts.length >= 3) {
+        h.time = parts[1];
+        h.detail = parts.slice(2).join(" — ");
+      } else if (parts.length === 2) {
+        h.detail = parts[1];
+      }
+      return h;
+    })
+    .filter((h) => h.slot || h.detail);
+  const interests = $("#p-interests").value.split("\n")
+    .map((s) => s.trim()).filter(Boolean);
   await api.put("api/persona", {
     name: $("#p-name").value,
     traits,
@@ -1129,6 +1160,8 @@ $("#save-persona").addEventListener("click", async () => {
     city: $("#p-city").value,
     country: $("#p-country").value,
     friends,
+    habits,
+    interests,
   });
   const note = $("#persona-saved");
   note.classList.remove("hidden");

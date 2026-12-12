@@ -24,6 +24,7 @@
         <div class="scene-mood">
           <span class="mood-label" id="emotion-label">…</span>
           <div class="mood-track"><div class="mood-fill" id="mood-fill"></div></div>
+          <div class="mood-reason" id="mood-reason"></div>
         </div>
         <div class="scene-rel">
           <span>Отношения</span>
@@ -183,6 +184,12 @@
         <label>Друзья <span class="mini-hint">по одному на строку: Имя — кто это — отношение</span>
           <textarea id="p-friends" rows="3"
                     placeholder="Марк — барабанщик — приятель"></textarea></label>
+        <label>Распорядок <span class="mini-hint">по строке: слот — время — что делает (подъём/работа/хобби/сон…)</span>
+          <textarea id="p-habits" rows="4"
+                    placeholder="работа — 09:00 — заказы иллюстратора"></textarea></label>
+        <label>Интересы <span class="mini-hint">по одному на строку</span>
+          <textarea id="p-interests" rows="3"
+                    placeholder="акварель&#10;комиксы"></textarea></label>
         <h4>Черты характера</h4>
         <div id="traits-box"></div>
         <button class="btn primary" id="save-persona">Сохранить</button>
