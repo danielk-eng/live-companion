@@ -77,9 +77,23 @@ function scrollState() {
   stickBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
   $("#scroll-down").classList.toggle("hidden", stickBottom);
 }
+// На узком экране прокручивается вся страница, а не #chat-scroll:
+// тогда «липнем» к низу окна, пока пользователь сам не ушёл вверх.
+let winStick = true;
+const pageScrolls = () => {
+  const el = $("#chat-scroll");
+  return el.scrollHeight <= el.clientHeight + 1 &&
+    document.documentElement.scrollHeight > window.innerHeight + 1;
+};
+window.addEventListener("scroll", () => {
+  const d = document.documentElement;
+  winStick = window.innerHeight + window.scrollY >= d.scrollHeight - 160;
+});
 function maybeScroll() {
   const el = $("#chat-scroll");
   if (stickBottom) el.scrollTop = el.scrollHeight;
+  if (winStick && pageScrolls() && $("#tab-chat").classList.contains("active"))
+    window.scrollTo(0, document.documentElement.scrollHeight);
   scrollState();
 }
 $("#chat-scroll").addEventListener("scroll", scrollState);
@@ -126,7 +140,10 @@ function newsCard(item) {
   }
   div.appendChild(head);
   div.appendChild(title);
-  if (item.summary) {
+  // Google News RSS кладёт в описание тот же заголовок + источник —
+  // такой дубль не показываем.
+  const norm = (s) => (s || "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (item.summary && !norm(item.summary).startsWith(norm(item.title))) {
     const sum = document.createElement("div");
     sum.className = "news-summary";
     sum.textContent = item.summary;
@@ -196,6 +213,58 @@ function addMessage(role, text, ts, opts = {}) {
   return { div, bubble, content };
 }
 
+/* Рефлексия персонажа — служебная заметка в память, а не реплика:
+   свёрнута по умолчанию, чтобы не выглядеть как ответ. */
+function addReflectionNote(text) {
+  const d = document.createElement("details");
+  d.className = "reflection-note";
+  const s = document.createElement("summary");
+  s.textContent = "📝 Заметка в памяти: " +
+    ($("#persona-name").textContent || "персонаж") + " о собеседнике";
+  const p = document.createElement("div");
+  p.textContent = text;
+  d.appendChild(s);
+  d.appendChild(p);
+  $("#chat-feed").appendChild(d);
+  maybeScroll();
+}
+
+function setMoodReason(reason) {
+  const el = $("#mood-reason");
+  el.textContent = reason ? "Почему: " + reason : "";
+  el.title = reason || "";
+}
+
+/* Заметка в ленте: смена настроения и её причина (связь событие → настроение) */
+function addMoodNote(from, to, reason) {
+  const note = document.createElement("div");
+  note.className = "mood-note";
+  note.textContent = "настроение: " + from + " → " + to +
+    (reason ? " · " + reason : "");
+  $("#chat-feed").appendChild(note);
+  maybeScroll();
+}
+
+/* Ошибка отправки: отдельный стиль (не реплика персонажа) + «Повторить».
+   Сообщение пользователя остаётся в ленте, текст можно отправить снова. */
+function showSendError(slot, userMsg, text, message) {
+  slot.div.classList.add("error");
+  slot.content.textContent = "⚠ " + message;
+  const meta = slot.div.querySelector(".msg-meta");
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "retry-btn";
+  retry.textContent = "Повторить";
+  retry.addEventListener("click", () => {
+    if (state.sending) return;
+    slot.div.remove();
+    if (userMsg) userMsg.div.remove();
+    sendMessage(text);
+  });
+  (meta || slot.div).prepend(retry);
+  if (userMsg) userMsg.div.classList.add("unsent");
+}
+
 function setTyping(on) {
   $("#typing").classList.toggle("hidden", !on);
   $("#status-dot").className = "status-dot" + (on ? " typing" : statusClass());
@@ -232,9 +301,7 @@ function renderState(s) {
   $("#emotion-label").textContent = s.emotion.label;
   $("#mood-fill").style.left =
     Math.round(((s.emotion.valence + 1) / 2) * 100) + "%";
-  const mreason = $("#mood-reason");
-  mreason.textContent = s.emotion.reason
-    ? "почему так: " + s.emotion.reason : "";
+  setMoodReason(s.emotion.reason);
   $("#rel-fill").style.width = Math.round(s.relationship * 100) + "%";
   const st = $("#status-text");
   st.textContent = s.sleeping ? "спит" : "на связи";
@@ -744,8 +811,9 @@ async function sendMessage(text) {
   stopSpeaking();
   stopListening(true);
   $("#send-btn").disabled = true;
-  addMessage("user", text);
+  const userMsg = addMessage("user", text);
   setTyping(true);
+  const moodBefore = $("#emotion-label").textContent;
 
   let preview = addMessage("character", "");
   let acc = "";
@@ -810,13 +878,14 @@ async function sendMessage(text) {
             speakText(bubbles[i]);
           if (!bubbles.length && data.reply && !turnSpoken)
             speakText(data.reply);
-          if (data.reflection)
-            addMessage("character", "Заметка про себя: " + data.reflection);
+          if (data.reflection) addReflectionNote(data.reflection);
           $("#emotion-label").textContent = data.emotion.label;
           $("#mood-fill").style.left =
             Math.round(((data.emotion.valence + 1) / 2) * 100) + "%";
-          $("#mood-reason").textContent = data.emotion.reason
-            ? "почему так: " + data.emotion.reason : "";
+          setMoodReason(data.emotion.reason);
+          if (data.emotion.label !== moodBefore && moodBefore !== "…")
+            addMoodNote(moodBefore, data.emotion.label,
+                        data.emotion.reason);
           paintScene(data.emotion, false);
           loadProfile();           // профиль мог пополниться
           if (data.news && data.news.length) appendNewsCards(data.news);
@@ -824,10 +893,16 @@ async function sendMessage(text) {
       }
     }
   } catch (e) {
-    if (preview)
-      preview.content.textContent =
-        (e && e.userText && e.message) ||
-        "Не удалось получить ответ. Попробуй ещё раз.";
+    const msg = (e && e.userText && e.message) ||
+      "Не удалось получить ответ — проверь сеть и попробуй ещё раз.";
+    if (preview) {
+      showSendError(preview, userMsg, text, msg);
+      preview = null;
+    } else {
+      // часть ответа уже пришла — дописываем пометку об обрыве
+      const err = addMessage("character", "");
+      showSendError(err, null, text, msg);
+    }
   }
   setTyping(false);
   state.sending = false;
@@ -988,11 +1063,47 @@ async function loadNews(force) {
         dm.textContent = "демо";
         card.querySelector(".news-head").appendChild(dm);
       }
+      card.appendChild(newsActions(it));
       box.appendChild(card);
     }
   } catch (e) {
-    box.innerHTML = '<p class="hint">Не удалось загрузить ленту.</p>';
+    box.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "hint error-hint";
+    p.textContent = "Не удалось загрузить ленту новостей " +
+      "(источник недоступен или нет сети). Сохранённая переписка не " +
+      "пострадала. ";
+    const retry = document.createElement("button");
+    retry.className = "btn";
+    retry.textContent = "Повторить";
+    retry.addEventListener("click", () => loadNews(true));
+    p.appendChild(retry);
+    box.appendChild(p);
   }
+}
+
+/* Действия под новостью: открыть источник и обсудить с персонажем */
+function newsActions(it) {
+  const row = document.createElement("div");
+  row.className = "news-actions";
+  if (it.link) {
+    const a = document.createElement("a");
+    a.href = it.link;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.className = "btn small";
+    a.textContent = "Источник ↗";
+    row.appendChild(a);
+  }
+  const b = document.createElement("button");
+  b.className = "btn small primary";
+  b.textContent = "Обсудить в чате";
+  b.addEventListener("click", () => {
+    document.querySelector('.tab[data-tab="chat"]')?.click();
+    sendMessage("Что думаешь о новости «" + it.title + "»?");
+  });
+  row.appendChild(b);
+  return row;
 }
 $("#refresh-news").addEventListener("click", () => loadNews(true));
 

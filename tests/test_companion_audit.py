@@ -298,3 +298,39 @@ def test_export_import_persona_habits(client):
     s = client.get("/api/state").json()
     assert s["persona"]["interests"] == ["геймдев"]
     assert s["persona"]["habits"][0]["slot"] == "сон"
+
+
+# ======================================================================
+# 6. Причина настроения — человекочитаемая, со стрелкой направления
+# ======================================================================
+
+def test_mood_reason_text_direction_and_tone():
+    from apps.companion.engine import mood_reason_text, life_reason_text
+    sad = mood_reason_text("всё ужасно, меня уволили", -0.8, -0.32)
+    assert "грустно" in sad and "↓" in sad and "сообщение" in sad
+    happy = mood_reason_text("ура, получилось!", 0.7, 0.28)
+    assert "тепло" in happy and "↑" in happy
+    # слабый сдвиг не перетирает прошлую причину
+    assert mood_reason_text("ок", 0.05, 0.02) == ""
+    long = mood_reason_text("слово " * 40, -0.6, -0.2)
+    assert "…" in long and len(long) < 160
+    ev = life_reason_text("Сломался кран на кухне.", -0.2)
+    assert ev.startswith("событие в моей жизни") and "↓" in ev
+
+
+def test_neutral_message_keeps_previous_reason(client):
+    engine = client.app.state.engine
+    client.post("/api/chat", json={
+        "text": "ужасно, всё пропало, я в ярости и отчаянии"})
+    first = client.get("/api/state").json()["emotion"]["reason"]
+    assert first
+    client.post("/api/chat", json={"text": "ок"})
+    assert client.get("/api/state").json()["emotion"]["reason"] == first
+
+
+def test_ui_has_error_retry_and_mood_note():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parent.parent
+          / "apps/companion/static/app.js").read_text(encoding="utf-8")
+    assert "function showSendError" in js and "Повторить" in js
+    assert "function addMoodNote" in js

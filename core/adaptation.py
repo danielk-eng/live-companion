@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from core.db import connect as _db_connect
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS adaptation_params (
     name TEXT PRIMARY KEY,
@@ -57,7 +59,7 @@ class AdaptationStore:
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self.defaults = dict(defaults)
         self.bounds = bounds or {}
-        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._conn = _db_connect(self.db_path)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(_SCHEMA)
         self._seed()

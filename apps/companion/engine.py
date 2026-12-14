@@ -14,6 +14,7 @@ import zlib
 from pathlib import Path
 from typing import Any, AsyncIterator
 
+from core.db import connect as _db_connect
 from core.adaptation import AdaptationStore
 from core.llm import LLMClient, LLMSettings
 from core.memory import MemoryRecord, MemoryStream
@@ -171,6 +172,68 @@ def bubble_delay(text: str) -> float:
     return min(0.45 + len(text) * 0.009, 1.4)
 
 
+def _arrow(d_val: float) -> str:
+    if d_val >= 0.1:
+        return "настроение ↑"
+    if d_val >= 0.03:
+        return "настроение чуть ↑"
+    if d_val <= -0.1:
+        return "настроение ↓"
+    if d_val <= -0.03:
+        return "настроение чуть ↓"
+    return "настроение почти не изменилось"
+
+
+_MONTHS_GEN = ("января", "февраля", "марта", "апреля", "мая", "июня",
+               "июля", "августа", "сентября", "октября", "ноября",
+               "декабря")
+_WEEKDAYS = ("понедельник", "вторник", "среда", "четверг", "пятница",
+             "суббота", "воскресенье")
+_SEASONS = ("зима", "зима", "весна", "весна", "весна", "лето", "лето",
+            "лето", "осень", "осень", "осень", "зима")
+
+
+def today_line(now: float | None = None) -> str:
+    """«14 декабря, понедельник, зима» — чтобы LLM не путала сезон."""
+    t = time.localtime(now if now is not None else time.time())
+    return (f"{t.tm_mday} {_MONTHS_GEN[t.tm_mon - 1]} {t.tm_year}, "
+            f"{_WEEKDAYS[t.tm_wday]}, {_SEASONS[t.tm_mon - 1]}")
+
+
+def mood_reason_text(text: str, sentiment: float, d_val: float) -> str:
+    """Человекочитаемое «почему так» для сдвига от реплики пользователя.
+
+    Пример: «твоё сообщение «день ужасный…» звучит грустно
+    (тон −0.70) → настроение ↓». Пустая строка, если сдвиг слишком
+    мал — тогда остаётся прошлая, более значимая причина.
+    """
+    if abs(d_val) < 0.03:
+        return ""
+    if sentiment >= 0.5:
+        tone = "очень тепло"
+    elif sentiment >= 0.15:
+        tone = "приятно"
+    elif sentiment <= -0.5:
+        tone = "грустно"
+    elif sentiment <= -0.15:
+        tone = "напряжённо"
+    else:
+        tone = "спокойно"
+    snippet = " ".join(text.split()).replace("«", "\"").replace("»", "\"")
+    if len(snippet) > 60:
+        snippet = snippet[:57].rstrip() + "…"
+    return (f"твоё сообщение «{snippet}» звучит {tone} "
+            f"(тон {sentiment:+.2f}) → {_arrow(d_val)}")
+
+
+def life_reason_text(event_text: str, d_val: float) -> str:
+    """«Почему так» для события из жизни персонажа (вымышленного)."""
+    ev = event_text.strip().rstrip(".")
+    if len(ev) > 90:
+        ev = ev[:87].rstrip() + "…"
+    return f"событие в моей жизни: {ev} → {_arrow(d_val)}"
+
+
 class CompanionEngine:
     def __init__(
         self,
@@ -187,7 +250,7 @@ class CompanionEngine:
         self.memory = MemoryStream(db)
         self.adaptation = AdaptationStore(db, ADAPTATION_DEFAULTS,
                                         ADAPTATION_BOUNDS)
-        self._conn = sqlite3.connect(db, check_same_thread=False)
+        self._conn = _db_connect(db)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(_SCHEMA)
         for col, ddl in (("kind", "TEXT NOT NULL DEFAULT 'chat'"),
@@ -410,8 +473,11 @@ class CompanionEngine:
                 events.append(ev)
         initiative = self.adaptation.get("initiative")
         for i, ev in enumerate(events[-12:]):
-            self.emotion.apply(ev.d_valence, ev.d_arousal, now=ev.ts,
-                               reason=f"событие дня: {ev.text}")
+            self.emotion.apply(
+                ev.d_valence, ev.d_arousal, now=ev.ts,
+                reason=life_reason_text(
+                    genderize(ev.text, feminine=self._fem()),
+                    ev.d_valence))
             self.memory.add(
                 f"[жизнь] {genderize(ev.text, feminine=self._fem())} "
                 f"(занятие: {ev.activity})",
@@ -1171,6 +1237,8 @@ class CompanionEngine:
             f"Настроение: {e.describe()} "
             f"(валентность {e.valence:.2f}, возбуждение {e.arousal:.2f})\n"
             f"Стиль сейчас: {self._mood_style()}\n"
+            f"Сегодня: {today_line()}. Учитывай сезон и погоду этого "
+            f"времени года, не выдумывай другую.\n"
             f"Сейчас я: {activity['self']}.\n"
             f"Отношения с собеседником: {self._relationship_label()} "
             f"(уровень {self.adaptation.get('relationship_level'):.2f}).\n"
@@ -1200,14 +1268,15 @@ class CompanionEngine:
         self._meta_set("last_user_ts", str(time.time()))
         sentiment = await self.estimate_sentiment(text)
         reactivity = self.adaptation.get("emotional_reactivity")
-        reason = f"сообщение пользователя: «{text[:80]}»"
-        self.emotion.apply(sentiment * 0.4 * reactivity,
+        d_val = sentiment * 0.4 * reactivity
+        reason = mood_reason_text(text, sentiment, d_val)
+        self.emotion.apply(d_val,
                            abs(sentiment) * 0.25 * reactivity,
                            reason=reason)
         if abs(sentiment) >= 0.5:
             self._journal_signal(
                 "emotion", round(self.emotion.valence, 3),
-                f"настроение после {reason}")
+                f"настроение после: {reason or 'реплики пользователя'}")
         facts = self._extract_facts(text)
         for fact in facts:
             self.memory.add(fact, type="fact", importance=9)

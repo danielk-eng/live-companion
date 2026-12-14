@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.db import connect as _db_connect
 from .text import content_words, lexical_overlap
 
 _SCHEMA = """
@@ -59,7 +60,7 @@ class MemoryStream:
         self.db_path = str(db_path)
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True) \
             if self.db_path != ":memory:" else None
-        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._conn = _db_connect(self.db_path)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(_SCHEMA)
         try:  # миграция для баз, созданных до появления pinned

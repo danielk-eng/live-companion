@@ -100,8 +100,10 @@ h2, h3, h4 { font-weight: 650; letter-spacing: .01em; }
 .scene-mood { margin-top: 8px; width: 100%; font-size: 13px; }
 .mood-label { color: var(--accent); font-weight: 600; }
 .mood-reason {
-  margin-top: 4px; font-size: 11px; color: var(--text-dim);
-  line-height: 1.35;
+  margin-top: 6px; font-size: 12px; color: var(--text-dim);
+  line-height: 1.4; text-align: left;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .mood-reason:empty { display: none; }
 .mood-track {
@@ -245,7 +247,7 @@ main { flex: 1; display: flex; min-width: 0; }
   padding: 12px 26px 14px; max-width: 860px; margin: 0 auto; width: 100%;
 }
 .chat-input input {
-  flex: 1; padding: 12px 18px; border-radius: 24px; font-size: 15px;
+  flex: 1; min-width: 0; padding: 12px 18px; border-radius: 24px; font-size: 15px;
   border: 1px solid var(--border); background: var(--bg-soft); color: var(--text);
   outline: none; transition: border-color .15s, box-shadow .15s;
 }
@@ -378,6 +380,31 @@ main { flex: 1; display: flex; min-width: 0; }
 .journal-item .j-signal { color: var(--text-dim); }
 .journal-item .j-val { font-variant-numeric: tabular-nums; }
 
+/* Ошибка отправки и смена настроения в ленте */
+.msg.error .msg-bubble {
+  background: rgba(224, 108, 117, .10); border: 1px dashed var(--danger);
+  color: var(--danger);
+}
+.msg.user.unsent .msg-bubble { opacity: .65; }
+.retry-btn {
+  font: inherit; font-size: 12px; padding: 3px 12px; margin-right: 8px;
+  border-radius: 14px; border: 1px solid var(--danger); background: transparent;
+  color: var(--danger); cursor: pointer;
+}
+.retry-btn:hover { background: rgba(224, 108, 117, .14); }
+.mood-note {
+  align-self: center; max-width: 80%; text-align: center;
+  font-size: 12px; color: var(--text-dim); padding: 4px 12px;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--bg-soft);
+}
+.reflection-note {
+  align-self: center; max-width: 80%; font-size: 12px; color: var(--text-dim);
+  border: 1px dashed var(--border); border-radius: 12px; padding: 5px 12px;
+}
+.reflection-note summary { cursor: pointer; }
+.reflection-note > div { margin-top: 6px; white-space: pre-wrap; line-height: 1.4; }
+.adapt-wrap { overflow-x: auto; max-width: 100%; }
+
 /* ---------- Мобильная адаптация ---------- */
 @media (max-width: 860px) {
   .room { flex-direction: column; overflow-y: auto; height: auto; min-height: 100vh; }
@@ -393,10 +420,27 @@ main { flex: 1; display: flex; min-width: 0; }
   .page:not(#tab-chat) { padding: 18px 14px; }
   .chat-feed { padding: 14px 12px 12px; }
   .typing, .chat-input, .rec-hint { padding-left: 12px; padding-right: 12px; }
+  /* поле ввода всегда под рукой, даже в длинной переписке */
+  .room { overflow: visible; overflow-x: clip; }
+  #tab-chat.page { overflow: visible; min-width: 0; width: 100%; }
+  .room > main, .chat-scroll, .chat-feed { min-width: 0; max-width: 100%; }
+  .chat-input {
+    position: sticky; bottom: 0; z-index: 5; background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
   .msg { max-width: 88%; }
   .scroll-down { right: 16px; bottom: 78px; }
   .trait-row { grid-template-columns: 1fr 60px; }
   .trait-row input[type=range] { grid-column: 1 / -1; grid-row: 2; }
+  .adapt-table th, .adapt-table td { padding: 8px 8px; }
+  .adapt-bar { width: 56px; }
+}
+@media (max-width: 480px) {
+  .chat-input { gap: 6px; }
+  .chat-input .icon-btn { flex: none; }
+  .send-btn { font-size: 0; padding: 0; width: 44px; height: 44px; flex: none; }
+  .send-btn::after { content: "➤"; font-size: 18px; }
+  .mood-note { max-width: 95%; }
 }
 
 /* ---------- Новости ---------- */
@@ -420,5 +464,9 @@ main { flex: 1; display: flex; min-width: 0; }
 .news-summary { color: var(--text-dim); font-size: 12px; margin-top: 3px; line-height: 1.4; }
 .news-date { color: var(--text-dim); font-size: 11px; margin-top: 4px; }
 
+.news-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.news-actions .btn.small, .btn.small { padding: 5px 12px; font-size: 12px; text-decoration: none; }
+.error-hint { color: var(--danger); }
+.error-hint .btn { margin-left: 8px; }
 .news-list { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
 .news-item { margin-bottom: 2px; }
