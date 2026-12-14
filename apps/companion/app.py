@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from core.audio import AudioError, CloudRUAudio, TTS_VOICES
-from core.env import load_env_file
+from core.env import apply_app_timezone, load_env_file
 from core.persona import (TRAIT_LABELS, clean_friends, clean_habits,
                           clean_interests)
 
@@ -66,6 +66,7 @@ class UserCardUpdate(BaseModel):
 def create_app(data_dir: str | Path | None = None,
                audio_client: CloudRUAudio | None = None) -> FastAPI:
     load_env_file()
+    apply_app_timezone()
 
     engine = CompanionEngine(
         data_dir or os.environ.get("COMPANION_DATA_DIR"),

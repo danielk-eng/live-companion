@@ -288,7 +288,7 @@ class CompanionEngine:
 
     def _load_persona(self) -> PersonaCard:
         raw = self._meta_get("persona")
-        return PersonaCard.from_dict(json.loads(raw)) if raw else PersonaCard()
+        return PersonaCard.from_dict(json.loads(raw)) if raw else presets.persona_for("mira")
 
     def save_persona(self, card: PersonaCard) -> None:
         card.clamp_traits()
@@ -1582,7 +1582,7 @@ class CompanionEngine:
         self._conn.execute("DELETE FROM diary")
         self._conn.execute("DELETE FROM news")
         self._conn.commit()
-        self.persona = PersonaCard()
+        self.persona = presets.persona_for("mira")
         self.save_persona(self.persona)
         self.emotion = EmotionalState(
             baseline_valence=self.persona.baseline_valence,

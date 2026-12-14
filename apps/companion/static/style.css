@@ -414,8 +414,9 @@ main { flex: 1; display: flex; min-width: 0; }
   .avatar { width: 52px; height: 52px; font-size: 24px; }
   .scene-mood, .scene-rel { width: auto; margin-top: 0; }
   .scene-mood .mood-track, .scene-rel .rel-bar { width: 110px; display: inline-block; vertical-align: middle; margin-left: 8px; }
-  .tabs { flex-direction: row; overflow-x: auto; }
-  .tab { white-space: nowrap; }
+  /* вкладки переносятся, чтобы все разделы были видны без прокрутки */
+  .tabs { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .tab { white-space: nowrap; padding: 8px 11px; }
   .stage-footer { margin-top: 0; }
   .page:not(#tab-chat) { padding: 18px 14px; }
   .chat-feed { padding: 14px 12px 12px; }

@@ -1,4 +1,4 @@
-"""Serverless-вход companion-app для Vercel: ASGI-приложение app по корню /.
+"""Serverless-вход live-companion для Vercel: ASGI-приложение app по корню /.
 
 SQLite живёт в /tmp (остальная ФС read-only). Необязательная
 персистентность: если задан DATABASE_URL / POSTGRES_URL, база на холодном

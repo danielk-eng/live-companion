@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import os
 from pathlib import Path
 
@@ -19,3 +21,14 @@ def load_env_file(path: str | Path = ".env") -> None:
         key, value = key.strip(), value.strip().strip('"').strip("'")
         if key and key not in os.environ:
             os.environ[key] = value
+
+
+def apply_app_timezone() -> None:
+    """Часовой пояс приложения: APP_TZ или Europe/Moscow.
+
+    На serverless-хостинге системное время идёт в UTC, из-за чего ночной
+    режим, «сегодня» и границы дня сдвигались на несколько часов.
+    """
+    os.environ["TZ"] = os.environ.get("APP_TZ") or "Europe/Moscow"
+    if hasattr(time, "tzset"):
+        time.tzset()
