@@ -1,3 +1,4 @@
+import pytest
 """Параллельный доступ к одному SQLite-соединению из пула потоков.
 
 Регрессия: страница отдавала 500 (sqlite3.InterfaceError: bad parameter

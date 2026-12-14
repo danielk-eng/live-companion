@@ -1,4 +1,4 @@
-"""Статические проверки фронтенда.
+"""Статические проверки фронтенда приложения.
 
 Регрессия интерфейса: classList.add(cond ? "picked" : "") бросал
 SyntaxError на неверном ответе — интерфейс «зависал».
@@ -30,4 +30,3 @@ def test_js_syntax(path):
     r = subprocess.run([node, "--check", str(path)], capture_output=True,
                        text=True)
     assert r.returncode == 0, r.stderr
-
