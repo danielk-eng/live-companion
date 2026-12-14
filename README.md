@@ -7,7 +7,7 @@ AI-персонаж с характером, эмоциями, друзьями 
 | Что сдать | Ссылка |
 |---|---|
 | Репозиторий с исходным кодом | https://github.com/danielk-eng/live-companion |
-| Работающая версия | https://live-companion.vercel.app |
+| Работающая версия | https://live-companion-app.vercel.app |
 | Скриншоты основных экранов | [docs/screenshots/](docs/screenshots/) — список ниже в разделе [«Скриншоты»](#скриншоты) |
 | История работы с AI | [docs/AI_HISTORY.md](docs/AI_HISTORY.md) |
 
@@ -62,24 +62,24 @@ python -m pytest tests/ -q      # или: make test
 Через API работающей версии (локально замените адрес на http://127.0.0.1:8000):
 
 ```bash
-curl -X POST https://live-companion.vercel.app/api/chat \
+curl -X POST https://live-companion-app.vercel.app/api/chat \
   -H 'Content-Type: application/json' -d '{"text":"Привет!"}'
-curl https://live-companion.vercel.app/api/memory
-curl -X POST https://live-companion.vercel.app/api/memory/1/pin \
+curl https://live-companion-app.vercel.app/api/memory
+curl -X POST https://live-companion-app.vercel.app/api/memory/1/pin \
   -H 'Content-Type: application/json' -d '{"pinned":true}'
-curl https://live-companion.vercel.app/api/diary
-curl "https://live-companion.vercel.app/api/city-news?refresh=1"
-curl https://live-companion.vercel.app/api/user-card
-curl https://live-companion.vercel.app/api/profile
-curl -X PUT https://live-companion.vercel.app/api/profile \
+curl https://live-companion-app.vercel.app/api/diary
+curl "https://live-companion-app.vercel.app/api/city-news?refresh=1"
+curl https://live-companion-app.vercel.app/api/user-card
+curl https://live-companion-app.vercel.app/api/profile
+curl -X PUT https://live-companion-app.vercel.app/api/profile \
   -H 'Content-Type: application/json' \
   -d '{"topics":["гитара"],"style_hint":"коротко и с юмором"}'
-curl -X POST https://live-companion.vercel.app/api/profile/reset-learned
-curl https://live-companion.vercel.app/api/persona/gallery
-curl -X POST https://live-companion.vercel.app/api/persona/select \
+curl -X POST https://live-companion-app.vercel.app/api/profile/reset-learned
+curl https://live-companion-app.vercel.app/api/persona/gallery
+curl -X POST https://live-companion-app.vercel.app/api/persona/select \
   -H 'Content-Type: application/json' -d '{"id":"teo","keep_memory":false}'
-curl https://live-companion.vercel.app/api/export > companion-state.json
-curl -X POST https://live-companion.vercel.app/api/import \
+curl https://live-companion-app.vercel.app/api/export > companion-state.json
+curl -X POST https://live-companion-app.vercel.app/api/import \
   -H 'Content-Type: application/json' --data-binary @companion-state.json
 ```
 
@@ -104,7 +104,7 @@ curl -X POST https://live-companion.vercel.app/api/import \
 
 Ниже — устройство интерфейса, сценарий проверки и логика приложения: персонаж, память, настроение, жизнь, новости, голос.
 
-Открыть работающую версию https://live-companion.vercel.app (или локально http://127.0.0.1:8000) — это «Живая комната»: современный
+Открыть работающую версию https://live-companion-app.vercel.app (или локально http://127.0.0.1:8000) — это «Живая комната»: современный
 мессенджер (пузыри сообщений, аватар, «печатает…», плавные анимации,
 автоскролл у нижнего края) и слева сцена персонажа (освещение меняется
 от времени суток и настроения — тёплое утро, холодная ночь, розовое
