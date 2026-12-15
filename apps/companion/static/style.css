@@ -471,3 +471,10 @@ main { flex: 1; display: flex; min-width: 0; }
 .error-hint .btn { margin-left: 8px; }
 .news-list { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
 .news-item { margin-bottom: 2px; }
+
+/* Клавиатурный фокус виден на всех интерактивных элементах */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent, var(--cyan, #b5651d));
+  outline-offset: 2px;
+}

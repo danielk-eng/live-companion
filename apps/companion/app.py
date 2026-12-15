@@ -126,7 +126,8 @@ def create_app(data_dir: str | Path | None = None,
             "llm_offline": engine.llm.offline,
             "demo": engine.demo_content,
             "relationship": engine.adaptation.get("relationship_level"),
-            "sleeping": engine._asleep(),
+            "sleeping": engine._sleeping_shown(),
+            "night_awake": engine._night_awake(),
             "pending_count": len([
                 m for m in engine.history() if m["pending"]]),
         }

@@ -49,11 +49,11 @@
       <span id="demo-badge" class="badge hidden"
             title="Стартовые демо-данные — ↺ убирает всё">демо</span>
       <div class="footer-actions">
-        <button id="export-btn" class="icon-btn" title="Выгрузить JSON">⇩</button>
-        <button id="import-btn" class="icon-btn" title="Загрузить JSON">⇧</button>
-        <input type="file" id="import-file" accept=".json,application/json" hidden>
-        <button id="theme-toggle" class="icon-btn" title="Сменить тему">◐</button>
-        <button id="reset-all" class="icon-btn danger" title="Полный сброс">↺</button>
+        <button id="export-btn" class="icon-btn" title="Выгрузить JSON" aria-label="Выгрузить состояние в JSON">⇩</button>
+        <button id="import-btn" class="icon-btn" title="Загрузить JSON" aria-label="Загрузить состояние из JSON">⇧</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden aria-label="Файл состояния">
+        <button id="theme-toggle" class="icon-btn" title="Сменить тему" aria-label="Сменить тему">◐</button>
+        <button id="reset-all" class="icon-btn danger" title="Полный сброс" aria-label="Полный сброс">↺</button>
       </div>
     </div>
   </aside>
@@ -70,16 +70,16 @@
           </div>
         </div>
       </div>
-      <button class="scroll-down hidden" id="scroll-down" title="Вниз">↓</button>
+      <button class="scroll-down hidden" id="scroll-down" title="Вниз" aria-label="Прокрутить вниз">↓</button>
       <form class="chat-input" id="chat-form">
         <button type="button" id="mic-btn" class="icon-btn mic"
-                title="Голосовой ввод">🎙</button>
+                title="Голосовой ввод" aria-label="Голосовой ввод">🎙</button>
         <input id="chat-text" type="text" autocomplete="off"
-               placeholder="Напиши сообщение…" maxlength="4000">
+               placeholder="Напиши сообщение…" maxlength="4000" aria-label="Напиши сообщение…">
         <button type="button" id="tts-btn" class="icon-btn"
-                title="Озвучивать ответы">🔊</button>
+                title="Озвучивать ответы" aria-label="Озвучивать ответы">🔊</button>
         <button type="button" id="hf-btn" class="icon-btn"
-                title="Режим hands-free: говорит и слушает">🎧</button>
+                title="Режим hands-free: говорит и слушает" aria-label="Режим hands-free">🎧</button>
         <button type="submit" id="send-btn" class="send-btn">Отправить</button>
       </form>
       <div class="rec-hint hidden" id="rec-hint">Слушаю… говорите</div>
@@ -119,7 +119,7 @@
           <textarea id="pf-topics" rows="3"></textarea></label>
         <label>Стиль ответов
           <input type="text" id="pf-style" maxlength="300"
-                 placeholder="например: отвечай коротко и с юмором"></label>
+                 placeholder="например: отвечай коротко и с юмором" aria-label="например: отвечай коротко и с юмором"></label>
         <label>Заметки
           <textarea id="pf-notes" rows="2" maxlength="600"></textarea></label>
         <button class="btn primary" id="save-profile">Сохранить</button>
@@ -158,10 +158,10 @@
       <h3>Голос</h3>
       <div class="persona-form">
         <label>Голос озвучки
-          <select id="voice-select"></select></label>
+          <select id="voice-select" aria-label="Голос озвучки"></select></label>
         <label>Скорость речи
           <input type="range" id="voice-rate" min="0.5" max="1.6"
-                 step="0.1" value="1">
+                 step="0.1" value="1" aria-label="Скорость речи">
           <span class="mini-hint" id="voice-rate-val">1.0×</span></label>
         <p class="hint">Озвучка — SaluteSpeech на cloud.ru (9 голосов),
         голосовой ввод — Whisper/GigaASR там же. Если сервер недоступен,
@@ -177,19 +177,19 @@
           <textarea id="p-bio" rows="3" maxlength="800"></textarea></label>
         <label>Город <span class="mini-hint">для ленты новостей</span>
           <input type="text" id="p-city" maxlength="120"
-                 placeholder="например: Новосибирск"></label>
+                 placeholder="например: Новосибирск" aria-label="например: Новосибирск"></label>
         <label>Страна
           <input type="text" id="p-country" maxlength="120"
-                 placeholder="например: Россия"></label>
+                 placeholder="например: Россия" aria-label="например: Россия"></label>
         <label>Друзья <span class="mini-hint">по одному на строку: Имя — кто это — отношение</span>
           <textarea id="p-friends" rows="3"
-                    placeholder="Марк — барабанщик — приятель"></textarea></label>
+                    placeholder="Марк — барабанщик — приятель" aria-label="Марк — барабанщик — приятель"></textarea></label>
         <label>Распорядок <span class="mini-hint">по строке: слот — время — что делает (подъём/работа/хобби/сон…)</span>
           <textarea id="p-habits" rows="4"
-                    placeholder="работа — 09:00 — заказы иллюстратора"></textarea></label>
+                    placeholder="работа — 09:00 — заказы иллюстратора" aria-label="работа — 09:00 — заказы иллюстратора"></textarea></label>
         <label>Интересы <span class="mini-hint">по одному на строку</span>
           <textarea id="p-interests" rows="3"
-                    placeholder="акварель&#10;комиксы"></textarea></label>
+                    placeholder="акварель&#10;комиксы" aria-label="акварель&#10;комиксы"></textarea></label>
         <h4>Черты характера</h4>
         <div id="traits-box"></div>
         <button class="btn primary" id="save-persona">Сохранить</button>

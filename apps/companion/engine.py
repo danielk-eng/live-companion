@@ -513,6 +513,24 @@ class CompanionEngine:
         hour = time.localtime(ts if ts is not None else time.time()).tm_hour
         return hour >= SLEEP_START or hour < SLEEP_END
 
+
+    def _night_key(self, ts: float | None = None) -> str:
+        """Ключ текущей ночи: после полуночи ночь относится к предыдущей дате."""
+        t = ts if ts is not None else time.time()
+        lt = time.localtime(t)
+        if lt.tm_hour < SLEEP_END:
+            t -= 12 * 3600
+        return time.strftime("%Y-%m-%d", time.localtime(t))
+
+    def _night_awake(self) -> bool:
+        """Пользователь уже разбудил персонажа этой ночью."""
+        return (self._asleep()
+                and self._meta_get("night_awake") == self._night_key())
+
+    def _sleeping_shown(self) -> bool:
+        """Статус «спит» для интерфейса: ночь и ещё не разбудили."""
+        return self._asleep() and not self._night_awake()
+
     def _sleep_cycle(self, now: float) -> None:
         """Переходы сон/бодрствование: утром — реакция на ночные письма."""
         if self._asleep(now):
@@ -1363,10 +1381,52 @@ class CompanionEngine:
             "как только восстановлюсь. Повтори, если срочно.",
             feminine=self._fem())
 
+    def _wake_line(self) -> str:
+        return genderize("мм?.. секунду, просыпаюсь. я тут, слушаю.",
+                         feminine=self._fem())
+
+    async def _normal_reply(self, text: str) -> dict[str, Any]:
+        sentiment, messages = await self._prepare_turn(text)
+        try:
+            resp = await self.llm.chat(messages, temperature=0.8,
+                                       max_tokens=400)
+            reply = resp.content.strip()
+            offline = resp.offline
+        except Exception:
+            reply = self._llm_failure_reply(text)
+            offline = True
+        news_hit = bool(_NEWS_INTENT_RE.search(text))
+        news_items = self.news_items(8) if news_hit else None
+        return await self._finish_turn(text, sentiment, reply, offline,
+                                       bubbles=split_bubbles(reply),
+                                       news_items=news_items)
+
+    async def _wake_and_reply(self, text: str) -> dict[str, Any]:
+        """Ночью первое сообщение будит персонажа: сонная строка, затем обычный ответ."""
+        self._meta_set("night_awake", self._night_key())
+        sleepy = self._wake_line()
+        self._enqueue_night(text)
+        out = await self._normal_reply(text)
+        row = self._conn.execute(
+            "SELECT id, ts FROM messages WHERE role='user' "
+            "ORDER BY id DESC LIMIT 1").fetchone()
+        if row:
+            self._conn.execute(
+                "UPDATE messages SET ts = ts + 0.002 "
+                "WHERE role='character' AND id > ?", (row["id"],))
+            self._add_message("character", sleepy, kind="sleepy",
+                              ts=row["ts"] + 0.001)
+        else:
+            self._add_message("character", sleepy, kind="sleepy")
+        out["bubbles"] = [sleepy] + list(out.get("bubbles") or [out["reply"]])
+        out["woke_up"] = True
+        out["wake_note"] = "ночное сообщение разбудило персонажа — дальше обычный разговор"
+        return out
+
     async def handle_message(self, text: str) -> dict[str, Any]:
         """Полный цикл ответа на сообщение пользователя."""
-        if self._asleep():
-            return await self._sleepy_reply(text)
+        if self._asleep() and not self._night_awake():
+            return await self._wake_and_reply(text)
         sentiment, messages = await self._prepare_turn(text)
         try:
             resp = await self.llm.chat(messages, temperature=0.8,
@@ -1385,12 +1445,13 @@ class CompanionEngine:
     async def stream_reply(self, text: str) -> AsyncIterator[dict[str, Any]]:
         """Вариант handle_message со стримингом: ответ приходит баблами
         (2–4 штуки) с паузами «печатает» между ними."""
-        if self._asleep():
-            done = await self._sleepy_reply(text)
-            yield {"type": "delta", "text": done["reply"]}
-            yield {"type": "bubble", "index": 0, "text": done["reply"]}
-            yield {"type": "done", **done}
-            return
+        wake = self._asleep() and not self._night_awake()
+        if wake:
+            self._meta_set("night_awake", self._night_key())
+            sleepy = self._wake_line()
+            self._enqueue_night(text)
+            yield {"type": "delta", "text": sleepy}
+            yield {"type": "bubble", "index": 0, "text": sleepy}
         sentiment, messages = await self._prepare_turn(text)
         parts: list[str] = []
         llm_failed = False
@@ -1412,6 +1473,20 @@ class CompanionEngine:
                                        self.llm.offline or llm_failed,
                                        bubbles=bubbles,
                                        news_items=news_items)
+        if wake:
+            row = self._conn.execute(
+                "SELECT id, ts FROM messages WHERE role='user' "
+                "ORDER BY id DESC LIMIT 1").fetchone()
+            if row:
+                self._conn.execute(
+                    "UPDATE messages SET ts = ts + 0.002 "
+                    "WHERE role='character' AND id > ?", (row["id"],))
+                self._add_message("character", sleepy, kind="sleepy",
+                                  ts=row["ts"] + 0.001)
+            done["bubbles"] = [sleepy] + list(done.get("bubbles") or [])
+            done["woke_up"] = True
+            done["wake_note"] = ("ночное сообщение разбудило персонажа — "
+                                 "дальше обычный разговор")
         for i, bubble in enumerate(bubbles):
             if i > 0:
                 delay = bubble_delay(bubble)

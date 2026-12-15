@@ -245,6 +245,14 @@ function addMoodNote(from, to, reason) {
   maybeScroll();
 }
 
+function addSystemNote(text) {
+  const note = document.createElement("div");
+  note.className = "mood-note";
+  note.textContent = text;
+  $("#chat-feed").appendChild(note);
+  maybeScroll();
+}
+
 /* Ошибка отправки: отдельный стиль (не реплика персонажа) + «Повторить».
    Сообщение пользователя остаётся в ленте, текст можно отправить снова. */
 function showSendError(slot, userMsg, text, message) {
@@ -304,7 +312,7 @@ function renderState(s) {
   setMoodReason(s.emotion.reason);
   $("#rel-fill").style.width = Math.round(s.relationship * 100) + "%";
   const st = $("#status-text");
-  st.textContent = s.sleeping ? "спит" : "на связи";
+  st.textContent = s.sleeping ? "спит · напишите, чтобы разбудить" : "на связи";
   $("#status-dot").className = "status-dot" + statusClass();
   paintScene(s.emotion, s.sleeping);
   const badge = $("#llm-badge");
@@ -889,6 +897,7 @@ async function sendMessage(text) {
           paintScene(data.emotion, false);
           loadProfile();           // профиль мог пополниться
           if (data.news && data.news.length) appendNewsCards(data.news);
+          if (data.woke_up && data.wake_note) addSystemNote(data.wake_note);
         }
       }
     }
