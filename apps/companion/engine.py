@@ -881,7 +881,11 @@ class CompanionEngine:
             self._ticker = None
 
     def current_activity(self) -> dict[str, str]:
-        return life.activity_at(time.time())
+        act = dict(life.activity_at(time.time()))
+        if self._night_awake():
+            act["label"] = genderize("проснулась ночью и общается",
+                                     feminine=self._fem())
+        return act
 
     # ------------------------------------------------------------------
     # Диалог
