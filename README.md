@@ -9,7 +9,6 @@ AI-персонаж с характером, эмоциями, друзьями 
 | Репозиторий с исходным кодом | https://github.com/danielk-eng/live-companion |
 | Работающая версия | https://live-companion-app.vercel.app |
 | Скриншоты основных экранов | [docs/screenshots/](docs/screenshots/) — список ниже в разделе [«Скриншоты»](#скриншоты) |
-| История работы с AI | [docs/AI_HISTORY.md](docs/AI_HISTORY.md) |
 
 [![companion-wide-chat](docs/screenshots/companion-wide-chat.png)](docs/screenshots/companion-wide-chat.png)
 [![companion-wide-memory](docs/screenshots/companion-wide-memory.png)](docs/screenshots/companion-wide-memory.png)
@@ -387,11 +386,6 @@ vercel deploy --prod
 apps/companion/        # приложение: app.py (FastAPI), engine.py, static/ (UI без сборки)
 core/              # ядро приложения (llm, memory, adaptation, persona, bandit, text…)
 tests/             # pytest, офлайн
-docs/              # AI_HISTORY.md, screenshots/
+docs/              # screenshots/
 app.py             # точка входа Vercel (serverless ASGI)
 ```
-
-## История работы с AI
-
-Диалог разработчика с AI-ассистентом по этому проекту, в хронологическом порядке —
-[docs/AI_HISTORY.md](docs/AI_HISTORY.md).
