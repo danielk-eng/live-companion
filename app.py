@@ -41,9 +41,19 @@ def _store_get():
     try:
         with _pg() as conn, conn.cursor() as cur:
             cur.execute(_DDL)
-            cur.execute("SELECT data FROM app_state_kv WHERE app=%s", (KEY,))
+            cur.execute("SELECT data, updated_at FROM app_state_kv WHERE app=%s", (KEY,))
             row = cur.fetchone()
-            return bytes(row[0]) if row else None
+            return (bytes(row[0]), row[1]) if row else None
+    except Exception:
+        return None
+
+
+def _store_stamp():
+    try:
+        with _pg() as conn, conn.cursor() as cur:
+            cur.execute("SELECT updated_at FROM app_state_kv WHERE app=%s", (KEY,))
+            row = cur.fetchone()
+            return row[0] if row else None
     except Exception:
         return None
 
@@ -54,17 +64,22 @@ def _store_put(data):
             cur.execute(_DDL)
             cur.execute(
                 "INSERT INTO app_state_kv(app, data, updated_at) VALUES (%s, %s, now()) "
-                "ON CONFLICT(app) DO UPDATE SET data=excluded.data, updated_at=now()",
+                "ON CONFLICT(app) DO UPDATE SET data=excluded.data, updated_at=now() "
+                "RETURNING updated_at",
                 (KEY, data))
+            row = cur.fetchone()
+            return row[0] if row else None
     except Exception:
-        pass
+        return None
 
 
+_known_stamp = None
 if _PG_URL:
-    _data = _store_get()
-    if _data:
+    _got = _store_get()
+    if _got:
         _DB_FILE.parent.mkdir(parents=True, exist_ok=True)
-        _DB_FILE.write_bytes(_data)
+        _DB_FILE.write_bytes(_got[0])
+        _known_stamp = _got[1]
 
 from apps.companion.app import create_app  # noqa: E402
 
@@ -94,13 +109,37 @@ class _PersistMiddleware:
         data = _DB_FILE.read_bytes()
         h = hashlib.sha256(data).hexdigest()
         if h != self._last:
-            await asyncio.to_thread(_store_put, data)
+            global _known_stamp
+            stamp = await asyncio.to_thread(_store_put, data)
+            if stamp is not None:
+                _known_stamp = stamp
             self._last = h
+
+    async def _pull(self):
+        """Подтягивает снимок, если другой инстанс записал более новый.
+
+        Без этого параллельные инстансы serverless держат каждый свою
+        копию в /tmp, и перезагрузка страницы то видит, то не видит
+        сохранённые действия.
+        """
+        global _known_stamp
+        stamp = await asyncio.to_thread(_store_stamp)
+        if stamp is None or stamp == _known_stamp:
+            return
+        got = await asyncio.to_thread(_store_get)
+        if not got:
+            return
+        from core.db import replace_contents
+        await asyncio.to_thread(replace_contents, _DB_FILE, got[0])
+        _known_stamp = got[1]
+        self._last = hashlib.sha256(_DB_FILE.read_bytes()).hexdigest() \
+            if _DB_FILE.is_file() else None
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.inner(scope, receive, send)
             return
+        await self._pull()
 
         async def wrapped(message):
             if (message["type"] == "http.response.body"

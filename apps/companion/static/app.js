@@ -1140,13 +1140,44 @@ $("#refresh-memory").addEventListener("click", loadMemory);
 
 /* ---------- Дневник ---------- */
 async function loadDiary() {
-  const { diary } = await api.get("api/diary");
+  const { diary, life } = await api.get("api/diary");
   const box = $("#diary-list");
   box.innerHTML = "";
+  const stories = life || [];
+  if (stories.length) {
+    const head = document.createElement("h3");
+    head.className = "diary-life-head";
+    head.textContent = "Истории из моей жизни и о друзьях";
+    box.appendChild(head);
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "Личные истории персонажа — вымысел, это не новости.";
+    box.appendChild(note);
+    for (const item of stories) {
+      const div = document.createElement("div");
+      div.className = "diary-entry diary-life";
+      const day = document.createElement("div");
+      day.className = "diary-day";
+      day.textContent = new Date(item.ts * 1000).toLocaleString("ru-RU", {
+        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+      }) + (item.demo ? " · демо" : "");
+      const text = document.createElement("div");
+      text.className = "diary-text";
+      text.textContent = item.text;
+      div.appendChild(day);
+      div.appendChild(text);
+      box.appendChild(div);
+    }
+  }
+  const sum = document.createElement("h3");
+  sum.className = "diary-life-head";
+  sum.textContent = "Итоги дней";
+  box.appendChild(sum);
   if (!diary.length) {
-    box.innerHTML = '<p class="hint">Записей пока нет — первая появится ' +
-      "на смене даты.</p>";
-    return;
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "Записей пока нет — первая появится на смене даты.";
+    box.appendChild(empty);
   }
   for (const d of diary) {
     const div = document.createElement("div");

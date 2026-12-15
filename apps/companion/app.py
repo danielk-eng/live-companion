@@ -213,7 +213,14 @@ def create_app(data_dir: str | Path | None = None,
 
     @app.get("/api/diary")
     def diary(limit: int = 60) -> dict:
-        return {"diary": engine.diary(limit=limit)}
+        life = []
+        for r in engine.memory.all(limit=500):
+            if "[жизнь]" not in r.text:
+                continue
+            text = r.text.replace("[жизнь]", "", 1).strip()
+            life.append({"id": r.id, "ts": r.ts, "text": text,
+                         "demo": r.type == "demo"})
+        return {"diary": engine.diary(limit=limit), "life": life[:limit]}
 
     @app.get("/api/user-card")
     def user_card_get() -> dict:

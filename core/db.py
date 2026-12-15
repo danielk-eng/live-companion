@@ -112,7 +112,43 @@ class LockedConnection:
         return getattr(self._conn, name)
 
 
+_REGISTRY: list[tuple[str, "LockedConnection"]] = []
+
+
 def connect(path: str | Path) -> LockedConnection:
     """Открывает SQLite-базу для многопоточного сервера."""
-    return LockedConnection(
+    conn = LockedConnection(
         sqlite3.connect(str(path), check_same_thread=False, timeout=10))
+    _REGISTRY.append((str(Path(path).resolve()), conn))
+    return conn
+
+
+def replace_contents(path: str | Path, data: bytes) -> int:
+    """Заменяет содержимое открытой базы снимком data через backup API.
+
+    Файл подменять нельзя: соединения приложения уже открыты и держат
+    старый inode. backup копирует страницы в открытые соединения.
+    Возвращает число обновлённых соединений.
+    """
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + ".remote")
+    tmp.write_bytes(data)
+    key = str(target.resolve())
+    updated = 0
+    try:
+        src = sqlite3.connect(str(tmp))
+        try:
+            live = [c for p, c in _REGISTRY if p == key]
+            if not live:
+                target.write_bytes(data)
+                return 0
+            for conn in live:
+                with conn._lock:
+                    src.backup(conn._conn)
+                updated += 1
+        finally:
+            src.close()
+    finally:
+        tmp.unlink(missing_ok=True)
+    return updated
